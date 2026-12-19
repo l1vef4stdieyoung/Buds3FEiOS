@@ -1,4 +1,4 @@
-import CoreBluetooth
+@preconcurrency import CoreBluetooth
 import Foundation
 import Observation
 
@@ -209,17 +209,14 @@ public final class BudsBLEManager: NSObject {
 
     private func handleDiscovery(
         peripheral: CBPeripheral,
-        advertisementData: [String: Any],
+        peripheralID: UUID,
+        name: String,
+        serviceUUIDs: [String],
+        fastPairData: Data?,
+        manufacturerData: Data?,
+        isConnectable: Bool,
         rssi: Int
     ) {
-        let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String)
-            ?? peripheral.name
-            ?? "Unknown BLE Device"
-
-        let serviceUUIDs = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []
-        let serviceData = (advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data]) ?? [:]
-        let manufacturerData = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data
-
         var companyID: UInt16?
         var manufacturerHex: String?
         var isSamsung = false
@@ -230,20 +227,19 @@ public final class BudsBLEManager: NSObject {
             isSamsung = (id == Self.samsungCompanyID)
         }
 
-        let fastPairData = serviceData[Self.fastPairServiceUUID]
         let nameMatchesTarget = BluetoothAudioMonitor.matchesTarget(name, filter: targetFilter)
-        let exposesBatteryService = serviceUUIDs.contains(Self.batteryServiceUUID)
+        let exposesBatteryService = serviceUUIDs.contains(Self.batteryServiceUUID.uuidString)
         let isLikelyTarget = nameMatchesTarget || (isSamsung && !name.hasPrefix("Unknown")) || (fastPairData != nil && nameMatchesTarget)
 
         // Update diagnostics list for Samsung / Fast Pair / Battery / matching devices
         if isSamsung || fastPairData != nil || exposesBatteryService || nameMatchesTarget {
             recordDiscoveredDevice(
-                id: peripheral.identifier,
+                id: peripheralID,
                 name: name,
                 rssi: rssi,
                 companyID: companyID.map { String(format: "0x%04X", $0) },
                 manufacturerHex: manufacturerHex,
-                serviceUUIDs: serviceUUIDs.map { $0.uuidString },
+                serviceUUIDs: serviceUUIDs,
                 fastPairHex: fastPairData?.hexString,
                 isLikelySamsungBuds: isLikelyTarget
             )
@@ -251,9 +247,9 @@ public final class BudsBLEManager: NSObject {
 
         // Handle Samsung Manufacturer Data (0x0075) — lid-open length jump heuristic
         // Note: Buds 3 series encrypts passive BLE battery bytes in 0x0075; we never fabricate percentages.
-        if isSamsung, let manufacturerData, nameMatchesTarget || lastSamsungLengths[peripheral.identifier] != nil {
-            let previousLen = lastSamsungLengths[peripheral.identifier]
-            lastSamsungLengths[peripheral.identifier] = manufacturerData.count
+        if isSamsung, let manufacturerData, nameMatchesTarget || lastSamsungLengths[peripheralID] != nil {
+            let previousLen = lastSamsungLengths[peripheralID]
+            lastSamsungLengths[peripheralID] = manufacturerData.count
             lastSamsungPayloadLength = manufacturerData.count
 
             var lidOpen: Bool?
@@ -301,7 +297,7 @@ public final class BudsBLEManager: NSObject {
         // Connect to matching peripherals exposing GATT Battery Service (0x180F)
         if nameMatchesTarget && exposesBatteryService {
             connectIfNeeded(peripheral, reason: "matches target + advertises 0x180F")
-        } else if nameMatchesTarget && (advertisementData[CBAdvertisementDataIsConnectable] as? Bool ?? false) && activePeripheral == nil {
+        } else if nameMatchesTarget && isConnectable && activePeripheral == nil {
             connectIfNeeded(peripheral, reason: "matches target")
         }
     }
@@ -496,9 +492,10 @@ extension BudsBLEManager: CBCentralManagerDelegate {
         _ central: CBCentralManager,
         willRestoreState dict: [String: Any]
     ) {
+        let peripheralID = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first?.identifier
         MainActor.assumeIsolated {
-            let peripherals = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral]) ?? []
-            if let first = peripherals.first {
+            if let peripheralID,
+               let first = central.retrievePeripherals(withIdentifiers: [peripheralID]).first {
                 self.activePeripheral = first
                 first.delegate = self
                 self.connectedPeripheralName = first.name
@@ -513,10 +510,26 @@ extension BudsBLEManager: CBCentralManagerDelegate {
         advertisementData: [String: Any],
         rssi RSSI: NSNumber
     ) {
+        let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String)
+            ?? peripheral.name
+            ?? "Unknown BLE Device"
+        let serviceUUIDs = ((advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? [])
+            .map(\.uuidString)
+        let serviceData = (advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data]) ?? [:]
+        let fastPairData = serviceData.first { $0.key.uuidString == "FE2C" }?.value
+        let manufacturerData = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data
+        let isConnectable = advertisementData[CBAdvertisementDataIsConnectable] as? Bool ?? false
+        let peripheralID = peripheral.identifier
+
         MainActor.assumeIsolated {
             self.handleDiscovery(
                 peripheral: peripheral,
-                advertisementData: advertisementData,
+                peripheralID: peripheralID,
+                name: name,
+                serviceUUIDs: serviceUUIDs,
+                fastPairData: fastPairData,
+                manufacturerData: manufacturerData,
+                isConnectable: isConnectable,
                 rssi: RSSI.intValue
             )
         }

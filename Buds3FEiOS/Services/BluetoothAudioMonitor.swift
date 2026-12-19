@@ -24,7 +24,7 @@ public final class BluetoothAudioMonitor {
 
     public init() {}
 
-    deinit {
+    isolated deinit {
         if let routeObserver {
             NotificationCenter.default.removeObserver(routeObserver)
         }
