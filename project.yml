@@ -1,0 +1,82 @@
+name: BudsPulse
+
+options:
+  bundleIdPrefix: com.budspulse
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+
+targets:
+  BudsPulse:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: BudsPulse
+      - path: Shared
+    info:
+      path: BudsPulse/Info.plist
+    entitlements:
+      path: BudsPulse/BudsPulse.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.budspulse.app
+        PRODUCT_NAME: BudsPulse
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - target: BudsPulseWidgets
+        embed: true
+
+  BudsPulseWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: BudsPulseWidgets
+      - path: Shared
+    info:
+      path: BudsPulseWidgets/Info.plist
+    entitlements:
+      path: BudsPulseWidgets/BudsPulseWidgets.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.budspulse.app.widgets
+        PRODUCT_NAME: BudsPulseWidgets
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: ActivityKit.framework
+
+schemes:
+  BudsPulse:
+    build:
+      targets:
+        BudsPulse: all
+        BudsPulseWidgets: all
+    run:
+      config: Debug
+    archive:
+      config: Release
