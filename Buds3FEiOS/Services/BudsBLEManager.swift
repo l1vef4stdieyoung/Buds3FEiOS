@@ -492,9 +492,10 @@ extension BudsBLEManager: CBCentralManagerDelegate {
         _ central: CBCentralManager,
         willRestoreState dict: [String: Any]
     ) {
-        let first = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first
+        let peripheralID = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first?.identifier
         MainActor.assumeIsolated {
-            if let first {
+            if let peripheralID,
+               let first = central.retrievePeripherals(withIdentifiers: [peripheralID]).first {
                 self.activePeripheral = first
                 first.delegate = self
                 self.connectedPeripheralName = first.name
