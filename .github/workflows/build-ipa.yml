@@ -1,0 +1,142 @@
+name: Build & Release IPA
+
+on:
+  push:
+    branches: ["main", "master"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+    inputs:
+      bundle_id_prefix:
+        description: "Bundle ID prefix (default: com.buds3feios)"
+        required: false
+        default: "com.buds3feios"
+        type: string
+      create_release:
+        description: "Publish Buds3FEiOS.ipa to GitHub Releases"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build Buds3FEiOS.ipa (Xcode 26)
+    runs-on: macos-26
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        run: |
+          if [ -d "/Applications/Xcode_26.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_26.app
+          elif [ -d "/Applications/Xcode.app" ]; then
+            sudo xcode-select -s /Applications/Xcode.app
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Apply custom bundle ID prefix (optional)
+        if: ${{ inputs.bundle_id_prefix != '' && inputs.bundle_id_prefix != 'com.buds3feios' }}
+        env:
+          NEW_PREFIX: ${{ inputs.bundle_id_prefix }}
+        run: |
+          set -euo pipefail
+          echo "Updating bundle ID prefix from com.buds3feios to ${NEW_PREFIX}"
+          sed -i '' "s/com\.buds3feios/${NEW_PREFIX}/g" \
+            project.yml \
+            Shared/BudsAppGroupConfig.swift \
+            Buds3FEiOS/Buds3FEiOS.entitlements \
+            Buds3FEiOSWidgets/Buds3FEiOSWidgets.entitlements
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned Release archive
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Buds3FEiOS.xcodeproj \
+            -scheme Buds3FEiOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_REQUIRED=NO \
+            CODE_SIGN_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            ONLY_ACTIVE_ARCH=NO \
+            clean build
+
+      - name: Package unsigned IPA for sideloading (iloader)
+        run: |
+          set -euo pipefail
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/Buds3FEiOS.app"
+          test -d "$APP_PATH"
+          rm -rf build/Payload build/Buds3FEiOS.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          # Verify widget extension is embedded inside the app bundle
+          test -d "build/Payload/Buds3FEiOS.app/PlugIns/Buds3FEiOSWidgets.appex"
+          echo "Embedded extension verified: Buds3FEiOSWidgets.appex"
+          (cd build && zip -qry Buds3FEiOS.ipa Payload)
+          ls -lh build/Buds3FEiOS.ipa
+
+      - name: Upload Buds3FEiOS.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Buds3FEiOS-unsigned-ipa
+          path: build/Buds3FEiOS.ipa
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Compute release tag metadata
+        if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.create_release)
+        id: release_meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            NAME="Buds3FEiOS ${TAG}"
+          else
+            TAG="latest"
+            NAME="Buds3FEiOS (Latest Build)"
+          fi
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Buds3FEiOS.ipa to GitHub Releases
+        if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.create_release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: ${{ steps.release_meta.outputs.name }}
+          make_latest: true
+          files: build/Buds3FEiOS.ipa
+          body: |
+            ## Buds3FEiOS (Unsigned IPA)
+
+            Built with **Xcode 26** on `macos-26` from commit `${{ steps.release_meta.outputs.short_sha }}`.
+
+            ### Install with `iloader`
+            1. Download **`Buds3FEiOS.ipa`** below.
+            2. Open **`iloader`** and install the IPA — **keep extensions enabled** so Home Screen widgets, Lock Screen widgets, and Live Activities work.
+            3. On your iPhone, enable **Developer Mode** (if prompted) and trust your signing certificate.
+            4. Open **Buds3FEiOS** and grant Bluetooth permission.
+
+            > **Note:** Sideloaded apps signed with a free Apple ID need to be refreshed every 7 days.
