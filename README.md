@@ -13,7 +13,7 @@
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" />
   <img alt="UI" src="https://img.shields.io/badge/Design-Liquid%20Glass-34D399?style=flat-square" />
   <img alt="Sideload" src="https://img.shields.io/badge/Install-iloader%20%2F%20IPA-6366F1?style=flat-square" />
-  [![License: MIT](https://img.shields.io/github/license/USERNAME/REPO?color=yellow)](LICENSE)
+<a href="LICENSE"><img src="https://img.shields.io/github/license/USERNAME/REPO?color=yellow" alt="License: MIT"></a>
 </p>
 
 ---
