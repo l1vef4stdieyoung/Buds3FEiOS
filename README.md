@@ -12,7 +12,6 @@
   <img alt="iOS 26+" src="https://img.shields.io/badge/iOS-26%2B-0A84FF?style=flat-square&logo=apple&logoColor=white" />
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" />
   <img alt="UI" src="https://img.shields.io/badge/Design-Liquid%20Glass-34D399?style=flat-square" />
-  <img alt="Sideload" src="https://img.shields.io/badge/Install-iloader%20%2F%20IPA-6366F1?style=flat-square" />
 <a href="LICENSE"><img src="https://img.shields.io/github/license/l1vef4stdieyoung/Buds3FEiOS?color=yellow" alt="License: MIT"></a>
 </p>
 
