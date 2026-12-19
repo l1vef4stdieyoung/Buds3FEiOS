@@ -35,19 +35,6 @@
 | **Lock Screen** | Circular gauge, Rectangular status panel & Inline readout |
 | **Dynamic Island** | Compact, Minimal, Expanded & Lock Screen banner (toggleable) |
 
-## Download & Install with `iloader`
-
-1. Go to the [**Releases**](../../releases/latest) page and download **`Buds3FEiOS.ipa`**.
-   - Every push to `main` automatically builds and updates the `latest` release using GitHub Actions (`macos-26` + Xcode 26).
-   - Pushing a version tag like `v1.0.0` publishes a versioned release.
-2. Open **`iloader`** on your computer and select **`Buds3FEiOS.ipa`**.
-3. **Keep app extensions enabled** when signing so Home Screen widgets, Lock Screen widgets, and Live Activities are included.
-4. On your iPhone:
-   - Enable **Settings → Privacy & Security → Developer Mode** (if prompted) and restart.
-   - Trust your developer certificate in **Settings → General → VPN & Device Management**.
-5. Open **Buds3FEiOS**, allow Bluetooth access, and connect your Galaxy Buds3 FE.
-
-> **Tip:** Apps signed with a free Apple ID expire after **7 days** — refresh in `iloader` to keep Buds3FEiOS running. Both targets share state through the App Group `group.com.buds3feios.app`.
 
 ## How Bluetooth Telemetry Works on iOS
 
@@ -62,35 +49,12 @@ Stock iOS prevents third-party apps from opening Classic Bluetooth RFCOMM socket
 
 > **Honest Telemetry:** Buds3FEiOS never guesses or fabricates percentages. If your firmware encrypts passive BLE battery bytes and doesn't expose `0x180F`, the app shows **Audio Connected** alongside a quick link to **Diagnostics** and a reminder to check the built-in iOS **Batteries** widget.
 
-## Build Yourself
-
-### GitHub Actions (Recommended — no Mac needed)
-
-1. Push this repo to GitHub on `main` (or push a tag like `v1.0.0`).
-2. **Actions → Build & Release IPA** compiles the project on `macos-26` with Xcode 26.
-3. Download **`Buds3FEiOS.ipa`** from **Releases** (or from the workflow **Artifacts**).
-4. Optional: Trigger the workflow manually (`workflow_dispatch`) to pass a custom `bundle_id_prefix`.
-
-### Local Build on macOS
-
-```bash
-brew install xcodegen
-xcodegen generate
-open Buds3FEiOS.xcodeproj
-```
-
-## Project Layout
-
-```text
-├── project.yml                         # XcodeGen spec (iOS 26.0, Swift 6.0)
-├── .github/workflows/build-ipa.yml     # Automated macOS-26 build & Release publisher
-├── Shared/                             # Models, App Group store, Live Activity attributes, theme & artwork
-├── Buds3FEiOS/                          # Main app (CoreBluetooth, AVAudioSession, Liquid Glass UI)
-└── Buds3FEiOSWidgets/                   # Home Screen, Lock Screen & Dynamic Island widgets
-```
 
 ## Troubleshooting
 
 - **Renamed earbuds aren't detected automatically:** Open **Settings** inside Buds3FEiOS and pick your device from the connected Bluetooth outputs list.
 - **Widgets don't appear or stay blank:** Re-install via `iloader` with **extensions enabled** and verify the App Group (`group.com.buds3feios.app`) wasn't stripped during signing.
 - **No L/R/Case percentages shown:** Open **Diagnostics** (waveform icon) while your buds are connected or with the case lid open to see which BLE services and raw packets your firmware broadcasts.
+
+<h2>License</h2>
+<p>This project is licensed under the <a href="LICENSE">MIT License</a>.</p>
